@@ -1,0 +1,1090 @@
+/* ---------------------------------------------------------------------------
+   OSKAR design tokens — every component reuses these.
+--------------------------------------------------------------------------- */
+:root {
+  /* Direction 4 — "Nocturne" (refined Aurora): warm near-black, muted
+     accents that whisper, no neon. State is signalled by a top accent
+     hairline + the status dot instead of a glow. */
+  --bg-card: #101114; /* near-black, faintly warm — not cold OLED */
+  --bg-card-hover: #181a1e;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --text-primary: #f3f4f6;
+  --text-secondary: rgba(243, 244, 246, 0.54);
+  --accent-listening: #6fb0c2; /* muted glacier teal */
+  --accent-thinking: #d6a35c; /* muted amber */
+  --accent-responding: #7cbe92; /* muted green — speaking / responding */
+  --accent-online: #7cbe92; /* idle "online" dot — soft green */
+  --radius-pill: 50px;
+  --radius-card: 14px;
+  --font-ui: 'Inter Tight', system-ui, sans-serif;
+  --font-voice: 'Fraunces', Georgia, serif; /* OSKAR's spoken replies */
+
+  /* Layout metrics shared by the morphing shell */
+  --pill-width: 148px;
+  --pill-height: 48px;
+  --card-width: 316px;
+  --card-height: 228px;
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ---------------------------------------------------------------------------
+   Reset — the window itself must stay fully transparent.
+--------------------------------------------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Layout — content anchored top-right so the shell can grow downward and
+   leftward as the window expands. Side/top padding leaves room so the
+   shadow/glow isn't clipped by the window edge.
+--------------------------------------------------------------------------- */
+.overlay-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 44px 32px 0;
+}
+
+/* ---------------------------------------------------------------------------
+   Morphing shell — the single surface that transitions between the idle
+   pill and the expanded listening card.
+--------------------------------------------------------------------------- */
+@keyframes pill-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes content-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.shell {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-card);
+  border: 0.5px solid var(--border-subtle);
+  transition:
+    width 240ms var(--ease-spring),
+    height 240ms var(--ease-spring),
+    border-radius 240ms var(--ease-spring),
+    box-shadow 240ms ease,
+    background 150ms ease;
+}
+
+.shell--idle {
+  width: var(--pill-width);
+  height: var(--pill-height);
+  border-radius: var(--radius-pill);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  animation: pill-enter 220ms var(--ease-spring) both;
+}
+
+.shell--idle:hover {
+  background: var(--bg-card-hover);
+}
+
+/* Height is set inline from React (measured card content) so the morph can
+   animate to the thread's natural height as the conversation grows.
+   Nocturne: soft floating shadow, no glow — depth comes from the shadow and
+   the per-state accent hairline on the card's top edge (see .listening-card). */
+.shell--listening {
+  width: var(--card-width);
+  border-radius: var(--radius-card);
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.6);
+}
+
+/* Content is right-anchored inside the shell so the morph reveals the card
+   growing out of the pill's position instead of sliding it around. */
+.shell__content {
+  position: absolute;
+  top: 0;
+  right: 0;
+  animation: content-fade 180ms 60ms ease both;
+}
+
+/* ---------------------------------------------------------------------------
+   Idle pill (content only — the surface itself is .shell)
+--------------------------------------------------------------------------- */
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.idle-pill {
+  width: var(--pill-width);
+  height: var(--pill-height);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px 9px 10px;
+  /* Grab anywhere on the pill to move the window… */
+  -webkit-app-region: drag;
+  cursor: grab;
+}
+
+/* …except the mic orb, which stays clickable to expand. */
+.idle-pill__orb {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(111, 176, 194, 0.1);
+  border: 0.5px solid rgba(111, 176, 194, 0.28);
+  color: var(--accent-listening);
+  -webkit-app-region: no-drag;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.idle-pill__orb:hover {
+  background: rgba(111, 176, 194, 0.18);
+}
+
+.idle-pill__label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: var(--text-primary);
+}
+
+.idle-pill__status-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--accent-online);
+  animation: breathe 2.8s ease-in-out infinite;
+}
+
+/* ---------------------------------------------------------------------------
+   Listening card
+--------------------------------------------------------------------------- */
+.listening-card {
+  position: relative;
+  width: var(--card-width);
+  min-height: var(--card-height);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  /* Grab anywhere on the card to move the window (interactive children
+     opt out with no-drag below). */
+  -webkit-app-region: drag;
+  cursor: grab;
+}
+
+/* Per-state accent hairline on the card's top edge — the calm replacement
+   for the old pulsing glow. Colour is driven by the .listening-card--<phase>
+   modifier so listening / thinking / speaking read at a glance. */
+.listening-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--state-accent, var(--accent-listening));
+  border-top-left-radius: var(--radius-card);
+  border-top-right-radius: var(--radius-card);
+  transition: background 200ms ease;
+}
+
+.listening-card--recording,
+.listening-card--textIdle {
+  --state-accent: var(--accent-listening);
+}
+.listening-card--thinking {
+  --state-accent: var(--accent-thinking);
+}
+.listening-card--streaming,
+.listening-card--speaking {
+  --state-accent: var(--accent-responding);
+}
+.listening-card--micError {
+  --state-accent: #f28b82;
+}
+
+.listening-card__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+.listening-card__status-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent-listening);
+}
+
+.listening-card__status-dot--recording {
+  background: var(--accent-listening);
+}
+
+.listening-card__status-dot--thinking {
+  background: var(--accent-thinking);
+}
+
+.listening-card__status-dot--streaming,
+.listening-card__status-dot--speaking {
+  background: var(--accent-responding);
+}
+
+/* Subtle 3-bar equalizer shown next to "Speaking..." */
+.speaking-indicator {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.speaking-indicator span {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--accent-responding);
+  transform-origin: center;
+  animation: speak-eq 0.9s ease-in-out infinite;
+}
+
+.speaking-indicator span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.speaking-indicator span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes speak-eq {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.listening-card__status-dot--micError {
+  background: #f28b82;
+}
+
+/* Privacy transparency: shown while the screenshot is captured/sent. */
+.screen-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Capture skipped because the screen looked private. */
+.screen-hint--private {
+  color: var(--accent-online);
+}
+
+/* Shield marker on a private-screen question, in the live thread. */
+.thread__shield {
+  display: inline-flex;
+  vertical-align: -1px;
+  margin-right: 4px;
+  color: var(--accent-online);
+}
+
+/* Mic / keyboard tag showing how a thread turn was entered. */
+.thread__source {
+  display: inline-flex;
+  vertical-align: -1px;
+  margin-right: 5px;
+  color: var(--text-secondary);
+}
+
+/* ---------------------------------------------------------------------------
+   Text input (crowd/quiet mode)
+--------------------------------------------------------------------------- */
+.text-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 0.5px solid var(--border-subtle);
+  -webkit-app-region: no-drag;
+}
+
+.text-input__field {
+  flex: 1;
+  min-width: 0;
+  max-height: 120px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.text-input__field::placeholder {
+  color: var(--text-secondary);
+}
+
+.text-input__send {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: rgba(111, 176, 194, 0.18);
+  color: var(--accent-listening);
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    opacity 150ms ease;
+}
+
+.text-input__send:hover:not(:disabled) {
+  background: rgba(111, 176, 194, 0.28);
+}
+
+.text-input__send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.listening-card__title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+/* Privacy indicator — visible whenever the microphone is live. */
+.recording-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #f28b82;
+  animation: breathe 1.2s ease-in-out infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--accent-thinking); /* spinner shows during "thinking" */
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.listening-card__actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.icon-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition:
+    background 150ms ease,
+    color 150ms ease;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+.icon-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Toggled-on state (e.g. text mode keyboard button). */
+.icon-button--active {
+  background: rgba(111, 176, 194, 0.18);
+  color: var(--accent-listening);
+}
+
+.icon-button--active:hover:not(:disabled) {
+  background: rgba(111, 176, 194, 0.26);
+  color: var(--accent-listening);
+}
+
+.listening-card__body {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.listening-card__hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+/* ---------------------------------------------------------------------------
+   Conversation thread — mini chat inside the card
+--------------------------------------------------------------------------- */
+.thread {
+  flex: 1;
+  max-height: 340px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* Allow wheel-scrolling the thread without dragging the window. */
+  -webkit-app-region: no-drag;
+}
+
+.thread::-webkit-scrollbar {
+  width: 4px;
+}
+
+.thread::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+}
+
+.thread__user {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.thread__assistant {
+  align-self: flex-start;
+  display: flex;
+  gap: 8px;
+}
+
+.thread__avatar {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 3px;
+  border-radius: 50%;
+  background: rgba(111, 176, 194, 0.15);
+  border: 0.5px solid rgba(111, 176, 194, 0.35);
+}
+
+.thread__assistant-text {
+  margin: 0;
+  /* OSKAR's spoken voice: a warm optical serif, distinct from the UI sans. */
+  font-family: var(--font-voice);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-primary);
+}
+
+/* Reply cut off by an interruption — dimmed, trailing dash added in JSX. */
+.thread__assistant--cut .thread__assistant-text {
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.thread__assistant--cut .thread__avatar {
+  opacity: 0.55;
+}
+
+.waveform {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+/* Bars are scaled by the live microphone signal from JS (LiveWaveform);
+   they freeze at their last position when recording ends. */
+.waveform__bar {
+  width: 3px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--accent-listening);
+  transform: scaleY(0.15);
+  transform-origin: center;
+}
+
+.listening-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.voice-note {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.context-trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.context-pill {
+  padding: 4px 12px;
+  border-radius: 50px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 0.5px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+
+.context-pill--active {
+  border-color: var(--accent-listening);
+  color: var(--text-primary);
+}
+
+/* Crossfade the label text when the live poll changes the active app/page. */
+@keyframes pill-label-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.context-pill__label {
+  display: inline-block;
+  animation: pill-label-fade 120ms ease;
+}
+
+/* ---------------------------------------------------------------------------
+   History panel — replaces the card body in the same window
+--------------------------------------------------------------------------- */
+@keyframes panel-slide {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.history-panel {
+  width: var(--card-width);
+  height: 440px;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  animation: panel-slide 220ms var(--ease-spring) both;
+}
+
+.history-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+
+.history-panel__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.history-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 7px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 0.5px solid var(--border-subtle);
+  color: var(--text-secondary);
+  -webkit-app-region: no-drag;
+}
+
+.history-search__input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.history-search__input::placeholder {
+  color: var(--text-secondary);
+}
+
+.history-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-app-region: no-drag;
+}
+
+.history-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.history-list::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+}
+
+.history-empty {
+  margin: 24px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.history-day__label {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 2px 4px;
+  background: var(--bg-card);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.history-day__delete {
+  display: inline-flex;
+  padding: 3px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity 120ms ease,
+    color 120ms ease;
+  -webkit-app-region: no-drag;
+}
+
+.history-day:hover .history-day__delete {
+  opacity: 0.7;
+}
+
+.history-day__delete:hover {
+  opacity: 1;
+  color: #f28b82;
+}
+
+.history-day__confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+
+.history-day__confirm-yes,
+.history-day__confirm-no {
+  border: none;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.history-day__confirm-yes {
+  color: #f28b82;
+  font-weight: 600;
+}
+
+.history-day__confirm-no {
+  color: var(--text-secondary);
+}
+
+.history-item {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+/* Soft-delete exit animation before the row is hidden. */
+.history-item--removing {
+  max-height: 0;
+  opacity: 0;
+  transform: translateX(16px);
+  transition:
+    max-height 220ms ease,
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.history-item__row {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  transition: background 120ms ease;
+}
+
+.history-item__row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.history-item__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.history-item__source {
+  display: inline-flex;
+  vertical-align: -1px;
+  margin-right: 5px;
+  color: var(--text-secondary);
+}
+
+.history-item__delete {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+  margin-right: 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  align-self: stretch;
+  transition:
+    opacity 120ms ease,
+    color 120ms ease;
+  -webkit-app-region: no-drag;
+}
+
+.history-item__row:hover .history-item__delete {
+  opacity: 0.7;
+}
+
+.history-item__delete:hover {
+  opacity: 1;
+  color: #f28b82;
+}
+
+.history-item__time {
+  flex-shrink: 0;
+  width: 52px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.history-item__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.history-item__q,
+.history-item__a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-item__q {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.history-item__a {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.history-item__pill {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  font-size: 10px;
+}
+
+.history-item__shield {
+  flex-shrink: 0;
+  display: inline-flex;
+  color: var(--accent-online);
+}
+
+.history-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 12px;
+  margin: 0 0 4px;
+  border-left: 2px solid var(--accent-listening);
+}
+
+.history-detail--loading {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.history-detail__user {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.history-detail__assistant {
+  margin: 0;
+  font-family: var(--font-voice); /* OSKAR's voice, consistent with the thread */
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+/* Undo toast after a soft-delete. */
+.history-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 0.5px solid var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-secondary);
+  animation: content-fade 160ms ease both;
+}
+
+.history-toast__undo {
+  border: none;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-listening);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+/* Privacy transparency disclosure — what leaves the machine, and to whom. */
+.history-privacy {
+  flex-shrink: 0;
+  margin-top: 8px;
+  border-top: 0.5px solid var(--border-subtle);
+}
+
+.history-privacy__toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 2px 8px;
+  border: none;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: color 120ms ease;
+}
+
+.history-privacy__toggle:hover {
+  color: var(--text-primary);
+}
+
+.history-privacy__lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.history-privacy__lead svg {
+  color: var(--accent-online);
+}
+
+.history-privacy__chevron {
+  transition: transform 180ms var(--ease-spring);
+}
+
+.history-privacy--open .history-privacy__chevron {
+  transform: rotate(180deg);
+}
+
+.history-privacy__body {
+  padding: 2px 2px 8px;
+  animation: content-fade 160ms ease both;
+}
+
+.history-privacy__body p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.history-privacy__what {
+  color: var(--text-primary);
+}
+
+.history-privacy__arrow {
+  margin: 0 5px;
+  color: var(--accent-listening);
+}
+
+.history-privacy__why {
+  margin-left: 5px;
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.history-privacy__strong {
+  margin-top: 8px !important;
+  color: var(--text-primary) !important;
+}
+
+.history-panel__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-top: 10px;
+  margin-top: 8px;
+  border-top: 0.5px solid var(--border-subtle);
+}
+
+.history-toggle,
+.history-clear {
+  border: none;
+  background: transparent;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  -webkit-app-region: no-drag;
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: color 120ms ease;
+}
+
+.history-toggle--paused {
+  color: var(--accent-listening);
+}
+
+.history-clear:hover {
+  color: #f28b82;
+}
+
+.history-clear--confirm {
+  color: #f28b82;
+  font-weight: 600;
+}

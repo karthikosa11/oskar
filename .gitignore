@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+.env
+secrets.json
+*.log
+.DS_Store
+
+# Vendored, reinstallable tooling (ui-ux-pro-max skill) — restore with `uipro init --ai claude`
+.claude/
+# Local design previews
+preview-*.html
